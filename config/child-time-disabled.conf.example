@@ -1,0 +1,3 @@
+# OFLIT Child Time Limit - permanently disabled managed users
+# Managed by: child-time disable USER / child-time enable USER
+# Add one configured Linux username per line. Empty means no disabled users.
