@@ -110,6 +110,19 @@ def check_login(
     if username not in limits:
         return core.LoginEligibility(True, "unconfigured", None)
 
+    # A persistent disable applies before all daily/weekly allowances.
+    # If its policy is unreadable or malformed, fail closed for managed
+    # users only; unrelated users retain the invariant above.
+    try:
+        disabled_users = core.load_disabled_users(
+            config_path=Path(config_path),
+            limits=limits,
+        )
+    except core.ChildTimeError:
+        return core.LoginEligibility(False, "policy_error", None)
+    if username in disabled_users:
+        return core.LoginEligibility(False, "disabled", None)
+
     if not within_access_window(now, access_config_path):
         return core.LoginEligibility(False, "outside_access_window", None)
 
@@ -184,7 +197,9 @@ def main():
     if result.allowed:
         return 0
 
-    if result.reason == "outside_access_window":
+    if result.reason == "disabled":
+        print("Computer access has been disabled by the administrator.")
+    elif result.reason == "outside_access_window":
         window_start, window_end = load_access_window()
         print(
             "Computer access is allowed only between "
