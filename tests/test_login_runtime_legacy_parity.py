@@ -38,6 +38,8 @@ class LegacyLoginParityTests(unittest.TestCase):
         self.limit_config.write_text("azzahra=7200\n")
         self.access_config.write_text("start=09:00\nend=17:00\n")
         self.schedule_config.write_text("")
+        self.daily_config = self.root / "child-time-daily.conf"
+        self.daily_config.write_text("")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -63,6 +65,7 @@ class LegacyLoginParityTests(unittest.TestCase):
             state_dir=self.state_dir,
             schedule_config_path=self.schedule_config,
             schedule_state_dir=self.schedule_state_dir,
+            daily_config_path=self.daily_config,
         )
 
         self.assertTrue(result.allowed)
@@ -81,6 +84,7 @@ class LegacyLoginParityTests(unittest.TestCase):
             state_dir=self.state_dir,
             schedule_config_path=self.schedule_config,
             schedule_state_dir=self.schedule_state_dir,
+            daily_config_path=self.daily_config,
         )
 
         self.assertTrue(result.allowed)
@@ -99,6 +103,7 @@ class LegacyLoginParityTests(unittest.TestCase):
             state_dir=self.state_dir,
             schedule_config_path=self.schedule_config,
             schedule_state_dir=self.schedule_state_dir,
+            daily_config_path=self.daily_config,
         )
 
         self.assertFalse(result.allowed)
@@ -129,6 +134,7 @@ class ScheduledLoginRuntimeTests(LegacyLoginParityTests):
             state_dir=self.state_dir,
             schedule_config_path=self.schedule_config,
             schedule_state_dir=self.schedule_state_dir,
+            daily_config_path=self.daily_config,
         )
 
     def test_slot_end_boundary_is_denied(self):
