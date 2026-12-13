@@ -12,6 +12,7 @@ import argparse
 import importlib.machinery
 import importlib.util
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -84,6 +85,7 @@ remove_schedule = core.remove_schedule
 apply_daily_override_transaction = core.apply_daily_override_transaction
 weekly_policy_view = core.weekly_policy_view
 validate_policy = core.validate_policy
+update_disabled_user = core.update_disabled_user
 WEEKDAY_NAMES = core.WEEKDAY_NAMES
 local_now = core.local_now
 today = core.today
@@ -178,6 +180,28 @@ def _print_mutation_result(result):
     if result.reason:
         print(f"Mode       : {result.reason}")
     print("Reload     : automatic; service restart is not required")
+
+
+def command_disable_enable(args):
+    disabled = args.command == "disable"
+    core.update_disabled_user(args.username, disabled)
+    if disabled:
+        result = subprocess.run(
+            ["loginctl", "terminate-user", args.username],
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=10,
+        )
+        if result.returncode != 0:
+            raise ChildTimeError(
+                f"{args.username} is now persistently disabled, but the active "
+                "session could not be terminated. Run: sudo loginctl terminate-user "
+                f"{args.username}"
+            )
+        print(f"{args.username}: DISABLED (persistent; active sessions terminated)")
+    else:
+        print(f"{args.username}: ENABLED (existing quotas and usage history retained)")
 
 
 def command_window(args):
@@ -431,6 +455,18 @@ def build_parser():
     status = sub.add_parser("status", help="show daily usage and remaining quota")
     status.add_argument("username", nargs="?")
 
+    disable = sub.add_parser(
+        "disable",
+        help="permanently disable a configured user's computer access",
+    )
+    disable.add_argument("username")
+
+    enable = sub.add_parser(
+        "enable",
+        help="re-enable a previously disabled configured user",
+    )
+    enable.add_argument("username")
+
     set_cmd = sub.add_parser("set", help="set a user's total daily limit")
     set_cmd.add_argument("username")
     set_cmd.add_argument("duration")
@@ -545,7 +581,10 @@ def main(argv=None):
 
     try:
         require_root()
-        if args.command == "status":
+        if args.command in ("disable", "enable"):
+            validate_username(args.username)
+            command_disable_enable(args)
+        elif args.command == "status":
             if args.username:
                 validate_username(args.username)
             print_status(args.username)
