@@ -1326,7 +1326,7 @@ def update_disabled_user(
         payload = (
             "# OFLIT Child Time Limit - permanently disabled managed users\n"
             "# Managed by: child-time disable USER / child-time enable USER\n"
-            + "".join(f"{name}\\n" for name in sorted(current))
+            + "".join(f"{name}\n" for name in sorted(current))
         )
         _atomic_write_text(disabled_path, payload)
 
