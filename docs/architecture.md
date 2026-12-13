@@ -218,3 +218,28 @@ The daemon answers: "Should this currently running session be terminated?"
 PAM answers: "Should this user be allowed to start another login after quota exhaustion?"
 
 Using both prevents a simple logout/login or reboot workflow from restoring same-day access.
+
+## Permanent per-user disable
+
+Permanent disable is a separate policy from daily and weekly quotas:
+
+```text
+/etc/child-time-disabled.conf
+one configured username per line
+```
+
+The administrator CLI updates this file atomically while holding the
+same policy lock used for quota mutations. The account remains in
+`/etc/child-time-limit.conf`; deleting it would make it unconfigured
+and therefore fail open.
+
+PAM checks the disabled-user policy immediately after confirming that
+the username is managed, before evaluating access windows or quotas.
+An unreadable or malformed disabled-user file denies login for managed
+users; unconfigured users remain allowed. The enforcer independently
+terminates active graphical sessions for disabled accounts. The policy
+is not date-scoped and survives reboot and midnight.
+
+`child-time enable USER` removes only that user's disabled flag. It
+does not modify daily limits, weekday overrides, schedules, or either
+daily/per-slot usage state.
