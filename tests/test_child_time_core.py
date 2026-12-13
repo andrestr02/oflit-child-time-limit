@@ -347,15 +347,17 @@ class DisabledUserPolicyTests(unittest.TestCase):
     def tearDown(self):
         self.tempdir.cleanup()
 
-    def test_disable_is_persistent_and_does_not_touch_quota_or_usage(self):
-        self.assertTrue(
-            core.update_disabled_user(
-                "ibrohim",
-                True,
+    def update_user(self, username, disabled):
+        with mock.patch.object(core, "validate_username"):
+            return core.update_disabled_user(
+                username,
+                disabled,
                 config_path=self.config,
                 disabled_path=self.disabled,
             )
-        )
+
+    def test_disable_is_persistent_and_does_not_touch_quota_or_usage(self):
+        self.assertTrue(self.update_user("ibrohim", True))
         self.assertEqual(
             core.load_disabled_users(path=self.disabled, config_path=self.config),
             {"ibrohim"},
@@ -367,14 +369,8 @@ class DisabledUserPolicyTests(unittest.TestCase):
         self.assertEqual(self.state_file.read_text(), "2026-12-13 900\\n")
 
     def test_enable_removes_only_disabled_flag_and_keeps_usage(self):
-        core.update_disabled_user(
-            "ibrohim", True, config_path=self.config, disabled_path=self.disabled
-        )
-        self.assertFalse(
-            core.update_disabled_user(
-                "ibrohim", False, config_path=self.config, disabled_path=self.disabled
-            )
-        )
+        self.update_user("ibrohim", True)
+        self.assertFalse(self.update_user("ibrohim", False))
         self.assertEqual(
             core.load_disabled_users(path=self.disabled, config_path=self.config),
             set(),
@@ -383,9 +379,7 @@ class DisabledUserPolicyTests(unittest.TestCase):
 
     def test_unconfigured_user_cannot_be_disabled(self):
         with self.assertRaises(core.ChildTimeError):
-            core.update_disabled_user(
-                "unknown", True, config_path=self.config, disabled_path=self.disabled
-            )
+            self.update_user("unknown", True)
 
     def test_malformed_disabled_policy_is_rejected(self):
         self.disabled.write_text("ibrohim\\nibrohim\\n")
