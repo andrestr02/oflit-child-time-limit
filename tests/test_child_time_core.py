@@ -324,10 +324,6 @@ class StateAndStatusTests(unittest.TestCase):
                 self.assertEqual(core.read_used("child"), 0)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DisabledUserPolicyTests(unittest.TestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
@@ -337,12 +333,12 @@ class DisabledUserPolicyTests(unittest.TestCase):
         self.state_dir = self.root / "state"
         self.state_dir.mkdir()
         self.config.write_text(
-            "azzahra=7200\\n"
-            "hudzaifah=3600\\n"
-            "ibrohim=1800\\n"
+            "azzahra=7200\n"
+            "hudzaifah=3600\n"
+            "ibrohim=1800\n"
         )
         self.state_file = self.state_dir / "ibrohim.state"
-        self.state_file.write_text("2026-12-13 900\\n")
+        self.state_file.write_text("2026-12-13 900\n")
 
     def tearDown(self):
         self.tempdir.cleanup()
@@ -364,9 +360,9 @@ class DisabledUserPolicyTests(unittest.TestCase):
         )
         self.assertEqual(
             self.config.read_text(),
-            "azzahra=7200\\nhudzaifah=3600\\nibrohim=1800\\n",
+            "azzahra=7200\nhudzaifah=3600\nibrohim=1800\n",
         )
-        self.assertEqual(self.state_file.read_text(), "2026-12-13 900\\n")
+        self.assertEqual(self.state_file.read_text(), "2026-12-13 900\n")
 
     def test_enable_removes_only_disabled_flag_and_keeps_usage(self):
         self.update_user("ibrohim", True)
@@ -375,15 +371,17 @@ class DisabledUserPolicyTests(unittest.TestCase):
             core.load_disabled_users(path=self.disabled, config_path=self.config),
             set(),
         )
-        self.assertEqual(self.state_file.read_text(), "2026-12-13 900\\n")
+        self.assertEqual(self.state_file.read_text(), "2026-12-13 900\n")
 
     def test_unconfigured_user_cannot_be_disabled(self):
         with self.assertRaises(core.ChildTimeError):
             self.update_user("unknown", True)
 
     def test_malformed_disabled_policy_is_rejected(self):
-        self.disabled.write_text("ibrohim\\nibrohim\\n")
+        self.disabled.write_text("ibrohim\nibrohim\n")
         with self.assertRaises(core.ChildTimeError):
             core.load_disabled_users(path=self.disabled, config_path=self.config)
 
 
+if __name__ == "__main__":
+    unittest.main()
