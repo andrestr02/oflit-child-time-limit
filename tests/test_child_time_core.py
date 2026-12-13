@@ -364,6 +364,17 @@ class DisabledUserPolicyTests(unittest.TestCase):
         )
         self.assertEqual(self.state_file.read_text(), "2026-12-13 900\n")
 
+    def test_status_reports_disabled_independently_of_quota(self):
+        self.update_user("ibrohim", True)
+        rows = core.status_rows(
+            selected="ibrohim",
+            config_path=self.config,
+            state_dir=self.state_dir,
+        )
+        self.assertEqual(rows[0].status, "DISABLED")
+        self.assertEqual(rows[0].used, 900)
+        self.assertEqual(rows[0].limit, 1800)
+
     def test_enable_removes_only_disabled_flag_and_keeps_usage(self):
         self.update_user("ibrohim", True)
         self.assertFalse(self.update_user("ibrohim", False))
