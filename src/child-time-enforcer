@@ -331,6 +331,18 @@ def main():
             # instead of silently pausing enforcement.
             current_active = set(previous_active)
 
+        # Persistent disable is independent of daily/weekly quota state.
+        # A malformed disable policy fails closed for all managed accounts.
+        try:
+            disabled_users = core.load_disabled_users(limits=limits)
+        except core.ChildTimeError:
+            disabled_users = set(limits)
+
+        for username in disabled_users.intersection(previous_active | current_active):
+            terminate(username)
+        previous_active.difference_update(disabled_users)
+        current_active.difference_update(disabled_users)
+
         try:
             daily_overrides = core.load_daily_overrides(limits=limits)
             schedule_policy = core.load_schedule_policy(

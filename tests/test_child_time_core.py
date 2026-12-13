@@ -324,5 +324,75 @@ class StateAndStatusTests(unittest.TestCase):
                 self.assertEqual(core.read_used("child"), 0)
 
 
+class DisabledUserPolicyTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.root = Path(self.tempdir.name)
+        self.config = self.root / "child-time-limit.conf"
+        self.disabled = self.root / "child-time-disabled.conf"
+        self.state_dir = self.root / "state"
+        self.state_dir.mkdir()
+        self.config.write_text(
+            "azzahra=7200\n"
+            "hudzaifah=3600\n"
+            "ibrohim=1800\n"
+        )
+        self.state_file = self.state_dir / "ibrohim.state"
+        self.state_file.write_text("2026-12-13 900\n")
+
+    def tearDown(self):
+        self.tempdir.cleanup()
+
+    def update_user(self, username, disabled):
+        with mock.patch.object(core, "validate_username"):
+            return core.update_disabled_user(
+                username,
+                disabled,
+                config_path=self.config,
+                disabled_path=self.disabled,
+            )
+
+    def test_disable_is_persistent_and_does_not_touch_quota_or_usage(self):
+        self.assertTrue(self.update_user("ibrohim", True))
+        self.assertEqual(
+            core.load_disabled_users(path=self.disabled, config_path=self.config),
+            {"ibrohim"},
+        )
+        self.assertEqual(
+            self.config.read_text(),
+            "azzahra=7200\nhudzaifah=3600\nibrohim=1800\n",
+        )
+        self.assertEqual(self.state_file.read_text(), "2026-12-13 900\n")
+
+    def test_status_reports_disabled_independently_of_quota(self):
+        self.update_user("ibrohim", True)
+        rows = core.status_rows(
+            selected="ibrohim",
+            config_path=self.config,
+            state_dir=self.state_dir,
+        )
+        self.assertEqual(rows[0].status, "DISABLED")
+        self.assertEqual(rows[0].used, 900)
+        self.assertEqual(rows[0].limit, 1800)
+
+    def test_enable_removes_only_disabled_flag_and_keeps_usage(self):
+        self.update_user("ibrohim", True)
+        self.assertFalse(self.update_user("ibrohim", False))
+        self.assertEqual(
+            core.load_disabled_users(path=self.disabled, config_path=self.config),
+            set(),
+        )
+        self.assertEqual(self.state_file.read_text(), "2026-12-13 900\n")
+
+    def test_unconfigured_user_cannot_be_disabled(self):
+        with self.assertRaises(core.ChildTimeError):
+            self.update_user("unknown", True)
+
+    def test_malformed_disabled_policy_is_rejected(self):
+        self.disabled.write_text("ibrohim\nibrohim\n")
+        with self.assertRaises(core.ChildTimeError):
+            core.load_disabled_users(path=self.disabled, config_path=self.config)
+
+
 if __name__ == "__main__":
     unittest.main()

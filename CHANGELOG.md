@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.5.0 — 2026-12-13
+
+Persistent per-user disable and explicit re-enable support.
+
+### Added
+
+- `sudo child-time disable USER` to permanently block a configured
+  account, reject new PAM logins, and terminate active graphical sessions.
+- `sudo child-time enable USER` to restore access without changing the
+  user's base limit, weekday overrides, schedules, or usage history.
+- Separate root-owned policy file `/etc/child-time-disabled.conf`;
+  the disabled state survives reboot and local-date changes.
+- Fail-closed handling for malformed or unreadable disabled-user policy
+  for managed accounts, while unconfigured accounts remain unrestricted.
+- Core regression tests for persistence, unknown-user rejection,
+  malformed policy, and preservation of quota and usage state.
+
+### Changed
+
+- `child-time status` reports `DISABLED` for a persistently blocked user.
+- `child-time validate` validates and reports disabled accounts.
+- Installer creates the disabled-user policy file without overwriting
+  an existing one.
+
 ## v1.4.0 — 2026-10-30
 
 Generic weekly scheduling and per-weekday daily quota release.
