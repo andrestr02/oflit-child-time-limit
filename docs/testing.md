@@ -332,3 +332,30 @@ With weekly policy configured, additionally:
 - an invalid schedule or weekday-limit file denies the configured child
   rather than granting unrestricted access;
 - a rejected `child-time` command leaves configuration unchanged.
+
+## Permanent disable / enable acceptance
+
+Use a disposable configured child account, or verify carefully before
+applying this to a real account.
+
+1. Record the account's configured base limit, weekday overrides,
+   schedules, and current state files.
+2. Run `sudo child-time disable testchild`.
+3. Confirm `sudo child-time status testchild` reports `DISABLED`.
+4. Confirm a live graphical session is terminated by the enforcer and
+   a new PAM login is rejected with exit status 1.
+5. Reboot and cross a local-date boundary; the account must remain
+   disabled because the disable policy is not date-scoped.
+6. Run `sudo child-time enable testchild`.
+7. Confirm login is governed by the account's existing access window,
+   daily limit, weekday overrides, and schedules.
+8. Compare policy files and usage state: enabling must not change any
+   quota, schedule, daily state, or per-slot state.
+
+Automated core regressions cover persistence, unknown-user rejection,
+malformed policy rejection, and preservation of quota and usage files.
+Run the full suite with:
+
+```bash
+python3 -m unittest discover -v tests
+```
