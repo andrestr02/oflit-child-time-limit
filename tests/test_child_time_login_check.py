@@ -21,7 +21,7 @@ class DisabledLoginGateTests(unittest.TestCase):
         self.tempdir = tempfile.TemporaryDirectory()
         self.root = Path(self.tempdir.name)
         self.config = self.root / "child-time-limit.conf"
-        self.config.write_text("ibrohim=1800\\n")
+        self.config.write_text("ibrohim=1800\n")
         self.disabled = self.root / "child-time-disabled.conf"
         self.access = self.root / "child-time-access.conf"
         self.daily = self.root / "child-time-daily.conf"
@@ -48,19 +48,19 @@ class DisabledLoginGateTests(unittest.TestCase):
         )
 
     def test_disabled_managed_user_is_denied(self):
-        self.disabled.write_text("ibrohim\\n")
+        self.disabled.write_text("ibrohim\n")
         result = self.check("ibrohim")
         self.assertFalse(result.allowed)
         self.assertEqual(result.reason, "disabled")
 
     def test_malformed_disabled_policy_fails_closed_for_managed_user(self):
-        self.disabled.write_text("ibrohim\\nibrohim\\n")
+        self.disabled.write_text("ibrohim\nibrohim\n")
         result = self.check("ibrohim")
         self.assertFalse(result.allowed)
         self.assertEqual(result.reason, "policy_error")
 
     def test_unconfigured_user_remains_allowed(self):
-        self.disabled.write_text("not-configured\\n")
+        self.disabled.write_text("not-configured\n")
         result = self.check("administrator")
         self.assertTrue(result.allowed)
         self.assertEqual(result.reason, "unconfigured")
