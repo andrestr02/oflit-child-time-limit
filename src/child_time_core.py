@@ -29,6 +29,7 @@ CONFIG = Path("/etc/child-time-limit.conf")
 ACCESS_CONFIG = Path("/etc/child-time-access.conf")
 SCHEDULE_CONFIG = Path("/etc/child-time-schedule.conf")
 DAILY_CONFIG = Path("/etc/child-time-daily.conf")
+DISABLED_CONFIG = Path("/etc/child-time-disabled.conf")
 DEFAULT_ACCESS_START = "09:00"
 DEFAULT_ACCESS_END = "17:00"
 STATE_DIR = Path("/var/lib/child-time-limit")
@@ -1257,6 +1258,81 @@ def _atomic_write_text(path, payload):
                 pass
 
 
+def load_disabled_users(path=None, limits=None, config_path=None):
+    """Load the persistent set of disabled managed users.
+
+    A missing file means no disabled users (backward compatible). Any
+    malformed or unreadable existing file raises ChildTimeError so
+    runtime callers can fail closed for configured accounts.
+    """
+    if path is None:
+        if config_path is None:
+            path = DISABLED_CONFIG
+        else:
+            path = Path(config_path).parent / DISABLED_CONFIG.name
+    path = Path(path)
+    if limits is None:
+        _, limits, _ = load_config(config_path)
+
+    try:
+        lines = path.read_text().splitlines()
+    except FileNotFoundError:
+        return set()
+    except OSError as exc:
+        raise ChildTimeError(f"Cannot read {path}: {exc}") from exc
+
+    disabled = set()
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        validate_username(line, require_local=False)
+        if line not in limits:
+            raise ChildTimeError(
+                f"Disabled user is not configured in {CONFIG.name}: {line}"
+            )
+        if line in disabled:
+            raise ChildTimeError(f"Duplicate disabled user in {path}: {line}")
+        disabled.add(line)
+    return disabled
+
+
+def update_disabled_user(
+    username,
+    disabled,
+    config_path=None,
+    disabled_path=None,
+):
+    """Atomically enable or disable one configured user without touching usage."""
+    validate_username(username)
+    config_path = Path(config_path) if config_path is not None else CONFIG
+    if disabled_path is None:
+        disabled_path = config_path.parent / DISABLED_CONFIG.name
+    disabled_path = Path(disabled_path)
+
+    with policy_lock(config_path):
+        _, limits, _ = load_config(config_path)
+        if username not in limits:
+            raise ChildTimeError(f"User is not configured: {username}")
+        current = load_disabled_users(
+            path=disabled_path,
+            limits=limits,
+        )
+        if disabled:
+            current.add(username)
+        else:
+            current.discard(username)
+
+        payload = (
+            "# OFLIT Child Time Limit - permanently disabled managed users\n"
+            "# Managed by: child-time disable USER / child-time enable USER\n"
+            + "".join(f"{name}\\n" for name in sorted(current))
+        )
+        _atomic_write_text(disabled_path, payload)
+
+    return username in current
+
+
 def _config_header(path, default_header):
     """Return the comment block above the first section of a config file."""
     try:
@@ -1764,6 +1840,8 @@ def validate_policy(config_path=None, schedule_path=None, daily_path=None):
     )
 
     start, end = load_access_window(config_path.parent / ACCESS_CONFIG.name)
+    disabled_path = config_path.parent / DISABLED_CONFIG.name
+    disabled_users = load_disabled_users(path=disabled_path, limits=limits)
 
     for username in sorted(schedules):
         validate_weekly_schedule(
@@ -1796,6 +1874,8 @@ def validate_policy(config_path=None, schedule_path=None, daily_path=None):
         ),
         "schedule_count": sum(len(slots) for slots in schedules.values()),
         "override_count": sum(len(days) for days in overrides.values()),
+        "disabled_config": str(disabled_path),
+        "disabled_users": sorted(disabled_users),
     }
 
 
@@ -1841,6 +1921,8 @@ def status_rows(
         weekday = local_now().weekday()
 
     overrides = load_daily_overrides(path=daily_path, limits=limits)
+    disabled_path = config_path.parent / DISABLED_CONFIG.name
+    disabled_users = load_disabled_users(path=disabled_path, limits=limits)
 
     schedules = load_schedule_policy(
         path=schedule_path,
@@ -1880,7 +1962,11 @@ def status_rows(
             used = legacy_used
 
         remaining = max(0, limit - used)
-        status = "EXHAUSTED" if used >= limit else "AVAILABLE"
+        status = (
+            "DISABLED" if username in disabled_users
+            else "EXHAUSTED" if used >= limit
+            else "AVAILABLE"
+        )
 
         rows.append(
             StatusRow(
