@@ -304,6 +304,10 @@ def command_validate(args):
         f"  weekday limits  : {report['override_count']} "
         f"across {len(report['override_users'])} user(s)"
     )
+    print(
+        "  disabled users  : "
+        f"{', '.join(report['disabled_users']) or 'none'}"
+    )
 
 
 def command_schedule_list(args):
