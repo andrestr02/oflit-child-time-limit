@@ -77,6 +77,12 @@ else
   chmod 0600 /etc/child-time-limit.conf
 fi
 
+if [[ ! -e /etc/child-time-disabled.conf ]]; then
+  install -m 0600 "$ROOT_DIR/config/child-time-disabled.conf.example" /etc/child-time-disabled.conf
+else
+  chmod 0600 /etc/child-time-disabled.conf
+fi
+
 if ! grep -Fqx "$PAM_RULE" "$PAM_FILE"; then
   {
     echo

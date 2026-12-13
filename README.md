@@ -504,3 +504,29 @@ MIT License. See [`LICENSE`](LICENSE).
 ---
 
 **OFLIT Child Time Limit** — practical Linux tooling from OFLIT.
+
+## Permanent per-user disable
+
+An administrator can permanently block a configured account independently
+of its daily quota, weekday limits, or schedules:
+
+```bash
+sudo child-time disable ibrohim
+sudo child-time status
+```
+
+The disable is stored in `/etc/child-time-disabled.conf`, survives
+reboot and date changes, rejects new PAM logins, and causes the enforcer
+to terminate an active graphical session. The account remains in
+`/etc/child-time-limit.conf`; do not remove it to disable access.
+
+Re-enable the account explicitly:
+
+```bash
+sudo child-time enable ibrohim
+```
+
+Enabling removes only the disabled flag. Existing daily and scheduled
+quotas, plus persisted usage history, are retained. The feature does not
+reset a quota or delete state files. Unconfigured accounts remain outside
+the managed policy.
